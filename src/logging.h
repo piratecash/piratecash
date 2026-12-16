@@ -70,6 +70,7 @@ namespace BCLog {
         TXRECONCILIATION = (1 << 27),
         SCAN        = (1 << 28),
         PRIVBROADCAST = (1 << 30),
+        STAKING     = ((uint64_t)1 << 31),
 
         //Start Dash
         CHAINLOCKS  = ((uint64_t)1 << 32),

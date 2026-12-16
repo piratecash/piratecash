@@ -181,6 +181,7 @@ const CLogCategoryDesc LogCategories[] =
     {BCLog::TXRECONCILIATION, "txreconciliation"},
     {BCLog::SCAN, "scan"},
     {BCLog::PRIVBROADCAST, "privatebroadcast"},
+    {BCLog::STAKING, "staking"},
     {BCLog::ALL, "1"},
     {BCLog::ALL, "all"},
 
@@ -300,6 +301,8 @@ std::string LogCategoryToStr(BCLog::LogFlags category)
         return "scan";
     case BCLog::LogFlags::PRIVBROADCAST:
         return "privatebroadcast";
+    case BCLog::LogFlags::STAKING:
+        return "staking";
     /* Start Dash */
     case BCLog::LogFlags::CHAINLOCKS:
         return "chainlocks";
