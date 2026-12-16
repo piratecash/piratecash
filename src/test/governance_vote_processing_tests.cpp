@@ -712,18 +712,26 @@ BOOST_AUTO_TEST_CASE(legacy_governance_cache_is_discarded)
     BOOST_CHECK(saved.empty());
 }
 
-//! Puts the first superblock within two cycles of the tip, so a trigger for it is live.
+//! Collateral funding can advance the tip beyond the first superblock; use the next one.
 struct GovernanceTriggerSetup : GovernanceVoteSetup {
-    static constexpr int SUPERBLOCK_HEIGHT{120};
+    int next_superblock_height{0};
 
     GovernanceTriggerSetup() :
         GovernanceVoteSetup({"-dip3params=109:500", "-budgetparams=240:1000:120"})
     {
-        m_node.govman->UpdatedBlockTip(WITH_LOCK(::cs_main, return m_node.chainman->ActiveChain().Tip()));
+        const auto* tip{WITH_LOCK(::cs_main, return m_node.chainman->ActiveChain().Tip())};
+        int last_superblock_height{0};
+        CSuperblock::GetNearestSuperblocksHeights(tip->nHeight, last_superblock_height, next_superblock_height);
+        m_node.govman->UpdatedBlockTip(tip);
+    }
+
+    CGovernanceObject MakeTrigger(int64_t creation_time, CAmount amount) const
+    {
+        return MakeTrigger(creation_time, amount, next_superblock_height);
     }
 
     //! Different amounts give different payment lists from the same masternode at the same time.
-    CGovernanceObject MakeTrigger(int64_t creation_time, CAmount amount, int superblock_height = SUPERBLOCK_HEIGHT) const
+    CGovernanceObject MakeTrigger(int64_t creation_time, CAmount amount, int superblock_height) const
     {
         const CGovernancePayment payment{DecodeDestination(proposal_payment_address), amount, uint256::ONE};
         BOOST_REQUIRE(payment.IsValid());
@@ -753,12 +761,12 @@ struct GovernanceTriggerSetup : GovernanceVoteSetup {
 BOOST_FIXTURE_TEST_CASE(rejected_triggers_are_not_verified_stored_or_counted, GovernanceTriggerSetup)
 {
     const int64_t now{GetTime()};
-    const int too_far_ahead_height{SUPERBLOCK_HEIGHT + 2 * Params().GetConsensus().nSuperblockCycle};
+    const int too_far_ahead_height{next_superblock_height + 2 * Params().GetConsensus().nSuperblockCycle};
     for (int i = 0; i < 2 * RATE_BUFFER_SIZE; ++i) {
         for (const bool signed_trigger : {true, false}) {
             CGovernanceObject malformed{MakeFailedTrigger(mn_collateral, mn_operator_key, now + i, /*salt=*/i)};
             CGovernanceObject too_far_ahead{MakeTrigger(now + i, COIN, too_far_ahead_height)};
-            CGovernanceObject not_a_superblock_height{MakeTrigger(now + i, COIN, SUPERBLOCK_HEIGHT + 1)};
+            CGovernanceObject not_a_superblock_height{MakeTrigger(now + i, COIN, next_superblock_height + 1)};
             if (!signed_trigger) {
                 malformed.SetSignature({});
                 too_far_ahead.SetSignature({});

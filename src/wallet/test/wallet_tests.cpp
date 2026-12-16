@@ -514,6 +514,12 @@ BOOST_FIXTURE_TEST_CASE(scan_for_wallet_transactions, TestChain100Setup)
 
 BOOST_FIXTURE_TEST_CASE(fast_rescan_finds_key_added_mid_scan, TestChain100Setup)
 {
+    BOOST_REQUIRE_EQUAL(m_coinbase_txns.size(), COINBASE_MATURITY);
+    CAmount expected_immature{0};
+    for (const auto& coinbase : m_coinbase_txns) {
+        expected_immature += coinbase->GetValueOut();
+    }
+
     BOOST_REQUIRE(InitBlockFilterIndex([&] { return interfaces::MakeChain(m_node); }, BlockFilterType::BASIC_FILTER, 1 << 20, /*f_memory=*/true));
     BlockFilterIndex& filter_index{*Assert(GetBlockFilterIndex(BlockFilterType::BASIC_FILTER))};
     BOOST_REQUIRE(filter_index.Start());
@@ -542,7 +548,7 @@ BOOST_FIXTURE_TEST_CASE(fast_rescan_finds_key_added_mid_scan, TestChain100Setup)
 
         BOOST_CHECK(key_added);
         BOOST_CHECK_EQUAL(result.status, CWallet::ScanResult::SUCCESS);
-        BOOST_CHECK_EQUAL(GetBalance(wallet).m_mine_immature, 500 * COIN * COINBASE_MATURITY);
+        BOOST_CHECK_EQUAL(GetBalance(wallet).m_mine_immature, expected_immature);
     }};
 
     rescan_adding_key(/*descriptors=*/true, [&](CWallet& wallet) { AddKey(wallet, coinbaseKey); });

@@ -11,6 +11,7 @@
 #include <coinjoin/common.h>
 #include <coinjoin/walletman.h>
 #include <consensus/amount.h>
+#include <consensus/consensus.h>
 #include <evo/deterministicmns.h>
 #include <masternode/meta.h>
 #include <masternode/sync.h>
@@ -30,9 +31,7 @@
 
 #ifdef ENABLE_WALLET
 namespace {
-// TestChainSetup only accepts checkpointed chain lengths, so 107 blocks plus -dip3params=109:500
-// is the shortest chain a ProRegTx can be mined on. Same setup as TestChainDIP3Setup in
-// evo_deterministicmns_tests.cpp.
+// TestChainSetup starts from a checkpointed height; mine the remaining collateral funds below.
 constexpr int DIP3_ACTIVATION_HEIGHT{109};
 
 //! A synced chain with one registered masternode whose operator key is known to the test, so
@@ -41,13 +40,21 @@ constexpr int DIP3_ACTIVATION_HEIGHT{109};
 struct RegisteredMasternodeSetup : public TestChainSetup {
     CBLSSecretKey operator_key;
     uint256 protx_hash;
+    SimpleUTXOMap utxos;
 
     RegisteredMasternodeSetup() :
         TestChainSetup(DIP3_ACTIVATION_HEIGHT - 2, CBaseChainParams::REGTEST, {"-dip3params=109:500"})
     {
-        auto utxos = BuildSimpleUtxoMap(m_coinbase_txns);
-        // Activate DIP3, then register the masternode
-        MineBlock({});
+        utxos = BuildSimpleUtxoMap(m_coinbase_txns);
+        while (true) {
+            const int height{WITH_LOCK(::cs_main, return m_node.chainman->ActiveChain().Height())};
+            CAmount mature_value{0};
+            for (const auto& [outpoint, coin] : utxos) {
+                if (height - coin.nHeight >= COINBASE_MATURITY + 1) mature_value += coin.out.nValue;
+            }
+            if (mature_value >= dmn_types::Regular.collat_amount) break;
+            MineBlock({});
+        }
         CKey owner_key;
         const auto protx = CreateProRegTx(*m_node.chainman, utxos, /*port=*/1,
                                           GetScriptForDestination(PKHash(coinbaseKey.GetPubKey())), coinbaseKey,
@@ -66,8 +73,12 @@ struct RegisteredMasternodeSetup : public TestChainSetup {
 
     void MineBlock(const std::vector<CMutableTransaction>& txns)
     {
-        CreateAndProcessBlock(txns, GetScriptForRawPubKey(coinbaseKey.GetPubKey()));
-        m_node.dmnman->UpdatedBlockTip(WITH_LOCK(::cs_main, return m_node.chainman->ActiveChain().Tip()));
+        const auto block{CreateAndProcessBlock(txns, GetScriptForRawPubKey(coinbaseKey.GetPubKey()))};
+        const auto* tip{WITH_LOCK(::cs_main, return m_node.chainman->ActiveChain().Tip())};
+        BOOST_REQUIRE_EQUAL(tip->GetBlockHash(), block.GetHash());
+        utxos.try_emplace(COutPoint(block.vtx[0]->GetHash(), 0),
+                          Coin{block.vtx[0]->vout[0], tip->nHeight, /*fCoinBaseIn=*/true});
+        m_node.dmnman->UpdatedBlockTip(tip);
     }
 
     CCoinJoinQueue MakeQueue(int denom) const

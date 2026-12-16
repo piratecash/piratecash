@@ -1355,12 +1355,13 @@ void FuncTestMempoolProTxKeyChangedConflictChain(TestChainSetup& setup)
     auto utxos = BuildSimpleUtxoMap(setup.m_coinbase_txns);
     const CScript scriptPayout = GetScriptForDestination(PKHash(setup.coinbaseKey.GetPubKey()));
 
-    CKey ownerKey;
     CBLSSecretKey operatorKey;
-    // Only the resulting proTxHash matters here; the registration never has to be mined because
-    // a pending ProUpServ of a masternode missing from the list is evicted by any operator key change.
-    auto tx_reg = CreateProRegTx(chainman, utxos, 1, scriptPayout, setup.coinbaseKey, ownerKey, operatorKey);
-    const uint256 proTxHash = tx_reg.GetHash();
+    // Keep txids reproducible: a random parent near the end of the sort order can exhaust the
+    // child's bounded search below. An unregistered masternode's pending updates are evicted by
+    // any operator key change, so no registration transaction is needed for this scenario.
+    BOOST_REQUIRE(operatorKey.SetHexStr("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+                                         /*modOrder=*/false));
+    const uint256 proTxHash{uint256::ONE};
 
     // Parent ProUpServ for that masternode.
     auto tx_parent = CreateProUpServTx(chainman, utxos, proTxHash, operatorKey, 2, CScript(), setup.coinbaseKey);

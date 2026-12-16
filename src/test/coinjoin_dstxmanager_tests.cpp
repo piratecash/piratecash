@@ -11,6 +11,7 @@
 #include <chain.h>
 #include <coinjoin/coinjoin.h>
 #include <coinjoin/common.h>
+#include <consensus/consensus.h>
 #include <evo/deterministicmns.h>
 #include <key.h>
 #include <masternode/meta.h>
@@ -224,7 +225,7 @@ struct DSTXRelaySetup : public TestChainSetup {
         TestChainSetup(/*num_blocks=*/107, CBaseChainParams::REGTEST, {"-dip3params=109:500"})
     {
         utxos = BuildSimpleUtxoMap(m_coinbase_txns);
-        MineBlock({});
+        MineUntilMatureFunds(dmn_types::Regular.collat_amount + DENOM_OUTPUTS * CoinJoin::GetSmallestDenomination());
 
         CKey owner_key;
         const auto protx{
@@ -264,12 +265,32 @@ struct DSTXRelaySetup : public TestChainSetup {
         const auto block{std::make_shared<const CBlock>(CreateAndProcessBlock(txns, payout_script()))};
         const CBlockIndex* tip{WITH_LOCK(::cs_main, return m_node.chainman->ActiveChain().Tip())};
         BOOST_REQUIRE_EQUAL(tip->GetBlockHash(), block->GetHash());
+        utxos.try_emplace(COutPoint(block->vtx[0]->GetHash(), 0),
+                          Coin{block->vtx[0]->vout[0], tip->nHeight, /*fCoinBaseIn=*/true});
         m_node.dmnman->UpdatedBlockTip(tip);
         // CDSNotificationInterface is not registered in unit tests, so feed dstxman the events it
         // relies on to set confirmed heights and expire mined DSTXes.
         m_node.dstxman->BlockConnected(block, tip);
         m_node.dstxman->UpdatedBlockTip(tip);
         SetMockTime(GetTime() + 1);
+    }
+
+    void MineUntilMatureFunds(CAmount amount)
+    {
+        // FundTransaction removes entire inputs from utxos, including their change.
+        // Reserve one input's value for change from the collateral transaction.
+        while (true) {
+            const int height{WITH_LOCK(::cs_main, return m_node.chainman->ActiveChain().Height())};
+            CAmount mature_value{0};
+            CAmount largest_input{0};
+            for (const auto& [outpoint, coin] : utxos) {
+                if (height - coin.nHeight < COINBASE_MATURITY + 1) continue;
+                mature_value += coin.out.nValue;
+                largest_input = std::max(largest_input, coin.out.nValue);
+            }
+            if (mature_value >= amount + largest_input) return;
+            MineBlock({});
+        }
     }
 
     //! A balanced 1:1 mixing transaction spending the next unused denominations, signed by the
