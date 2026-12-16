@@ -1314,11 +1314,27 @@ As well as everyone who submitted issues, reviewed pull requests and helped
 debug the release candidates. Thanks also go to Dash Core and Bitcoin Core
 developers for the upstream work this release builds on.
 
-# Older releases
+# Release history
 
-These releases are considered obsolete. Old PirateCash releases and their
-announcements are available in the
-[PirateCash release history](https://github.com/piratecash/piratecash/releases).
+PirateCash releases and their announcements are available on
+[GitHub](https://github.com/piratecash/piratecash/releases).
+Archived PirateCash release notes:
+
+- [v24.0.4](release-notes/piratecash/release-notes-24.0.4.md)
+- [v24.0.3](release-notes/piratecash/release-notes-24.0.3.md)
+- [v24.0.2](release-notes/piratecash/release-notes-24.0.2.md)
+- [v24.0.1](release-notes/piratecash/release-notes-24.0.1.md)
+- [v24.0.0](release-notes/piratecash/release-notes-24.0.0.md)
+- [v23.1.12](release-notes/piratecash/release-notes-23.1.12.md)
+- [v23.1.9](release-notes/piratecash/release-notes-23.1.9.md)
+- [v23.1.8](release-notes/piratecash/release-notes-23.1.8.md)
+- [v23.1.7](release-notes/piratecash/release-notes-23.1.7.md)
+- [v22.1.4](release-notes/piratecash/release-notes-22.1.4.md)
+- [v21.1.1](release-notes/piratecash/release-notes-21.1.1.md)
+- [v20.1.1](release-notes/piratecash/release-notes-20.1.1.md)
+- [v19.1.2](release-notes/piratecash/release-notes-19.1.2.md)
+- [v19.1.1](release-notes/piratecash/release-notes-19.1.1.md)
+- [v19.1.0](release-notes/piratecash/release-notes-19.1.0.md)
 
 The original [Dash v24.0.0 release notes](release-notes/dash/release-notes-24.0.0.md)
 and [Dash release history](release-notes/dash/) are preserved separately.
